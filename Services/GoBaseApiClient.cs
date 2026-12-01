@@ -17,8 +17,9 @@ namespace GoBase.Services
 		// A feature page can take a while when the server scans a large GeoParquet file.
 		private static readonly TimeSpan FeaturePageTimeout = TimeSpan.FromMinutes(2);
 
-		// PDFs are read whole from the lake before the first byte is sent.
-		private static readonly TimeSpan PdfTimeout = TimeSpan.FromMinutes(2);
+		// A document's file is read whole from the lake before the first byte is sent, and a video is
+		// far larger than a PDF.
+		private static readonly TimeSpan PdfTimeout = TimeSpan.FromMinutes(10);
 
 		// The server allows the agent 120 s of silence between two pieces of an answer; a little more here.
 		private static readonly TimeSpan AnswerStall = TimeSpan.FromSeconds(150);
@@ -99,7 +100,7 @@ namespace GoBase.Services
 				cancellationToken);
 		}
 
-		// The whole PDF behind a document, saved into destinationFolder. Returns the file's path.
+		// The whole file behind a document (a PDF, a recording or a picture), saved into destinationFolder. Returns the file's path.
 		public Task<string> DownloadDocumentPdfAsync(string assetId, string destinationFolder, string fallbackFileName) =>
 			_api.DownloadAsync(
 				$"/api/catalog/assets/{Uri.EscapeDataString(assetId)}/pdf",

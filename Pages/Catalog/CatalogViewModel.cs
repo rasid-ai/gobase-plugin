@@ -182,9 +182,11 @@ namespace GoBase.Pages.Catalog
 
         public string Subtitle => string.Join("  ·  ", new[]
         {
-            TypeLabel(Asset.DataType),
+            Asset.IsDocument && Asset.SourceKind != FileKind.Pdf
+                ? char.ToUpperInvariant(Asset.SourceKind[0]) + Asset.SourceKind[1..]
+                : TypeLabel(Asset.DataType),
             FormatLabel(Asset.Format),
-            PagesLabel(Asset.Document?.Pages),
+            LengthLabel(Asset.Document?.Pages),
             Asset.DatasetLabel ?? Asset.Dataset,
             SizeLabel(Asset.Bytes)
         }.Where(part => !string.IsNullOrEmpty(part)));
@@ -193,7 +195,13 @@ namespace GoBase.Pages.Catalog
         {
             "vector" => "◆",
             "raster" => "▦",
-            "document" => "▤",
+            "document" => Asset.SourceKind switch
+            {
+                FileKind.Video => "▶",
+                FileKind.Audio => "♪",
+                FileKind.Image => "▣",
+                _ => "▤"
+            },
             _ => "•"
         };
 
@@ -203,7 +211,13 @@ namespace GoBase.Pages.Catalog
         public string ActionText => Asset.DataType switch
         {
             "vector" or "raster" => "Add to map",
-            "document" => Asset.HasPdf ? "Open PDF" : "No PDF",
+            "document" => !Asset.HasPdf ? "No file" : Asset.SourceKind switch
+            {
+                FileKind.Video => "Play video",
+                FileKind.Audio => "Play audio",
+                FileKind.Image => "Open image",
+                _ => "Open PDF"
+            },
             _ => "Not supported"
         };
         public bool CanZoom => Asset.Bbox is { Length: 4 };
@@ -244,13 +258,16 @@ namespace GoBase.Pages.Catalog
             ZoomCommand = new RelayCommand(async () => await ZoomAsync());
         }
 
+        // "PDF", "video", "audio" or "image": the word the row's messages use for the file.
+        private string FileNoun => Asset.SourceKind == FileKind.Pdf ? "PDF" : Asset.SourceKind;
+
         private async Task OpenPdfAsync()
         {
             if (!IsActionEnabled)
                 return;
 
             IsWorking = true;
-            RowStatus = "Downloading the PDF...";
+            RowStatus = $"Downloading the {FileNoun}...";
             string path;
             try
             {
@@ -263,12 +280,12 @@ namespace GoBase.Pages.Catalog
             }
             catch (ApiException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
             {
-                RowStatus = "The server has no PDF for this document.";
+                RowStatus = $"The server has no {FileNoun} for this document.";
                 return;
             }
             catch (Exception ex)
             {
-                RowStatus = $"Could not download the PDF: {ex.Message}";
+                RowStatus = $"Could not download the {FileNoun}: {ex.Message}";
                 return;
             }
             finally
@@ -411,6 +428,14 @@ namespace GoBase.Pages.Catalog
             "pdf" => "PDF",
             null => null,
             _ => format
+        };
+
+        // A PDF's pages, or how long a recording runs: the catalog keeps its seconds where pages go.
+        private string LengthLabel(int? pages) => Asset.SourceKind switch
+        {
+            FileKind.Video or FileKind.Audio => pages is > 0 ? FileKind.Duration(pages.Value) : null,
+            FileKind.Image => null,
+            _ => PagesLabel(pages)
         };
 
         private static string PagesLabel(int? pages) => pages switch

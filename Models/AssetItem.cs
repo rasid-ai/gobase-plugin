@@ -48,8 +48,14 @@ namespace GoBase.Models
 		public bool IsRaster => DataType == "raster";
 		public bool IsDocument => DataType == "document";
 
-		// The catalog records the source PDF, so GET /api/catalog/assets/{id}/pdf can serve it.
+		// The catalog records the source file, so GET /api/catalog/assets/{id}/pdf can serve it. The
+		// field and the path say "pdf" from when every document was one; a recording's or a
+		// picture's file comes the same way.
 		public bool HasPdf => IsDocument && Document?.Pdf == true;
+
+		// "pdf", "video", "audio" or "image", by the file's name. A document with a name that tells
+		// nothing is taken for a PDF, as every document was before recordings and pictures.
+		public string SourceKind => FileKind.Of(Name) ?? FileKind.Pdf;
 	}
 
 	// What a document carries beyond the columns every asset shares.
@@ -59,6 +65,7 @@ namespace GoBase.Models
 		[JsonPropertyName("title")]
 		public string Title { get; set; }
 
+		// Pages for a PDF. For a recording, its length in seconds.
 		[JsonPropertyName("pages")]
 		public int? Pages { get; set; }
 
