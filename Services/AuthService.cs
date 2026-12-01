@@ -1,78 +1,66 @@
-using System;
-using Rasid.Models;
+using System.Threading.Tasks;
+using GoBase.Models;
 
-namespace Rasid.Services
+namespace GoBase.Services
 {
     internal sealed class AuthService
     {
-        private const string TargetName = "rasid_addin";
-        private const string CredentialUserName = "api_key";
+        // One Windows credential holds both: the server URL as its user name, the API key as its secret.
+        private const string TargetName = "gobase_addin";
 
         public static AuthService Instance { get; } = new AuthService();
 
+        public string ServerUrl { get; private set; }
         public string ApiKey { get; private set; }
-        public bool HasApiKey => !string.IsNullOrEmpty(ApiKey);
 
         private AuthService()
         {
         }
 
-        public void SetApiKey(string apiKey)
+        public void Use(string serverUrl, string apiKey)
         {
+            ServerUrl = ApiClient.NormalizeServerUrl(serverUrl);
             ApiKey = string.IsNullOrWhiteSpace(apiKey) ? null : apiKey.Trim();
-            ApiClient.Instance.SetAuthHeader(ApiKey);
+            ApiClient.Instance.Configure(ServerUrl, ApiKey);
         }
 
-        public void SaveApiKey(string apiKey = null)
-        {
-            var keyToSave = apiKey ?? ApiKey;
-            if (string.IsNullOrWhiteSpace(keyToSave))
-            {
-                ClearApiKey();
-                return;
-            }
+        public void Save() => WindowsCredentialStore.Save(TargetName, ServerUrl, ApiKey);
 
-            keyToSave = keyToSave.Trim();
-            WindowsCredentialStore.Save(TargetName, CredentialUserName, keyToSave);
-            SetApiKey(keyToSave);
-        }
-
-        public bool LoadApiKey()
+        public bool Load()
         {
-            if (!WindowsCredentialStore.TryRead(TargetName, out var key))
+            if (!WindowsCredentialStore.TryRead(TargetName, out var serverUrl, out var apiKey))
                 return false;
 
-            SetApiKey(key);
-            return true;
+            Use(serverUrl, apiKey);
+            return ServerUrl != null;
         }
 
-        public void ClearApiKey()
+        // Forgets the key but keeps the server URL in memory, so the login form can show it again.
+        public void Clear()
         {
-            SetApiKey(null);
+            Use(ServerUrl, null);
             WindowsCredentialStore.Delete(TargetName);
         }
 
-        public System.Threading.Tasks.Task<UserProfile> GetProfileAsync()
+        // Throws ApiException with IsAuthFailure when the key is refused, other exceptions when the server is unreachable.
+        public Task<UserIdentity> GetIdentityAsync() => new GoBaseApiClient(ApiClient.Instance).GetMeAsync();
+
+        // Signs in as on the web: the username and password are traded once for an API key
+        // named after this computer, and only the key is kept. Throws ApiException 400 for
+        // a wrong username or password, and 404 when the server has no such endpoint yet.
+        public async Task<UserIdentity> SignInAsync(string serverUrl, string username, string password)
         {
-            return new RasidApiClient(ApiClient.Instance).GetProfileAsync();
+            Use(serverUrl, null);
+            var api = new GoBaseApiClient(ApiClient.Instance);
+            var issued = await api.IssueApiKeyAsync(username.Trim(), password, DeviceKeyName);
+
+            Use(ServerUrl, issued.Key);
+            var identity = await api.GetMeAsync();
+            Save();
+            return identity;
         }
 
-        public void ClearCredentials()
-        {
-            ClearApiKey();
-        }
-
-        public async System.Threading.Tasks.Task<bool> IsAuthenticatedAsync()
-        {
-            try
-            {
-                await GetProfileAsync();
-                return true;
-            }
-            catch
-            {
-                return false;
-            }
-        }
+        // What the key is called on the server, so an Admin can tell the computers apart.
+        private static string DeviceKeyName => $"ArcGIS Pro on {System.Environment.MachineName}";
     }
 }

@@ -1,26 +1,44 @@
 using ArcGIS.Desktop.Framework;
-using Rasid.Pages.Base;
-using Rasid.Services;
+using GoBase.Pages.Base;
+using GoBase.Services;
 using System;
-using System.Diagnostics;
+using System.Net;
+using System.Net.Http;
 using System.Windows.Input;
 
-namespace Rasid.Pages.Login
+namespace GoBase.Pages.Login
 {
+    // Sign in with a username and password, as on the web. The add-in trades them for an
+    // API key once and keeps only the key (AuthService.SignInAsync).
     internal class LoginViewModel : PageViewModelBase
     {
-        private string _apiKey;
-        public string ApiKey
+        private string _serverUrl;
+        public string ServerUrl
         {
-            get => _apiKey;
-            set => SetProperty(ref _apiKey, value);
+            get => _serverUrl;
+            set => SetProperty(ref _serverUrl, value);
         }
 
-        private bool _isKeyVisible;
-        public bool IsKeyVisible
+        private string _username;
+        public string Username
         {
-            get => _isKeyVisible;
-            set => SetProperty(ref _isKeyVisible, value);
+            get => _username;
+            set => SetProperty(ref _username, value);
+        }
+
+        // Held only until the sign-in attempt ends, then cleared.
+        private string _password;
+        public string Password
+        {
+            get => _password;
+            set => SetProperty(ref _password, value);
+        }
+
+        private bool _isPasswordVisible;
+        public bool IsPasswordVisible
+        {
+            get => _isPasswordVisible;
+            set => SetProperty(ref _isPasswordVisible, value);
         }
 
         private string _errorText;
@@ -38,22 +56,22 @@ namespace Rasid.Pages.Login
         }
 
         public ICommand ToggleVisibilityCommand { get; }
-        public ICommand GetApiKeyCommand { get; }
-        public ICommand SignUpCommand { get; }
         public ICommand ConnectCommand { get; }
 
         public event Action LoggedIn;
 
-        public LoginViewModel()
+        // Raised when the password is cleared, so the view can empty its PasswordBox,
+        // which WPF does not let a binding do.
+        public event Action PasswordCleared;
+
+        // errorText lets the panel explain why it came back here, e.g. the server was unreachable at start-up.
+        public LoginViewModel(string errorText = null)
         {
-            ToggleVisibilityCommand = new RelayCommand(() => IsKeyVisible = !IsKeyVisible);
-            GetApiKeyCommand = new RelayCommand(() => OpenUrl(ApiClient.Instance.AppBaseUrl + "/api-keys"));
-            SignUpCommand = new RelayCommand(() => OpenUrl(ApiClient.Instance.AppBaseUrl + "/auth?active_form=register"));
+            ServerUrl = AuthService.Instance.ServerUrl;
+            ErrorText = errorText;
+            ToggleVisibilityCommand = new RelayCommand(() => IsPasswordVisible = !IsPasswordVisible);
             ConnectCommand = new RelayCommand(async () => await ConnectAsync());
         }
-
-        private static void OpenUrl(string url) =>
-            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
 
         private async System.Threading.Tasks.Task ConnectAsync()
         {
@@ -61,34 +79,47 @@ namespace Rasid.Pages.Login
                 return;
 
             ErrorText = null;
-            if (string.IsNullOrWhiteSpace(ApiKey))
+            if (string.IsNullOrWhiteSpace(ServerUrl))
             {
-                ErrorText = "Enter your API key first.";
+                ErrorText = "Enter the GoBase server address first.";
+                return;
+            }
+            if (string.IsNullOrWhiteSpace(Username) || string.IsNullOrEmpty(Password))
+            {
+                ErrorText = "Enter your username and password.";
                 return;
             }
 
             IsConnecting = true;
             try
             {
-                AuthService.Instance.SetApiKey(ApiKey.Trim());
-                var isAuthenticated = await AuthService.Instance.IsAuthenticatedAsync();
-                if (!isAuthenticated)
-                {
-                    ErrorText = "Invalid API key. Please check it and try again.";
-                    AuthService.Instance.ClearApiKey();
-                    return;
-                }
-
-                AuthService.Instance.SaveApiKey(ApiKey.Trim());
+                await AuthService.Instance.SignInAsync(ServerUrl, Username, Password);
                 LoggedIn?.Invoke();
+            }
+            catch (ApiException ex) when (ex.StatusCode == HttpStatusCode.BadRequest)
+            {
+                ErrorText = "Incorrect username or password.";
+            }
+            catch (ApiException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
+            {
+                ErrorText = "This server cannot sign in ArcGIS Pro yet: it needs the GoBase-Web update that adds API keys.";
+            }
+            catch (HttpRequestException ex)
+            {
+                ErrorText = $"Could not reach {AuthService.Instance.ServerUrl}: {ex.Message}";
             }
             catch (Exception ex)
             {
-                AuthService.Instance.ClearApiKey();
-                ErrorText = $"Could not connect to RASID: {ex.Message}";
+                ErrorText = $"Could not connect to GoBase: {ex.Message}";
             }
             finally
             {
+                // On failure, make sure no half-configured key is left in use.
+                if (ErrorText != null)
+                    AuthService.Instance.Use(ServerUrl, null);
+
+                Password = null;
+                PasswordCleared?.Invoke();
                 IsConnecting = false;
             }
         }

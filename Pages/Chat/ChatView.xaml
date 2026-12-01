@@ -1,0 +1,374 @@
+<UserControl x:Class="GoBase.Pages.Chat.ChatView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:chat="clr-namespace:GoBase.Pages.Chat"
+             FontFamily="{DynamicResource GoBaseTextFont}">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/GoBase;component/Resources/SharedResources.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <!-- The page is a survey sheet: graticule paper, the question in amber (the colour the web map
+         draws a question's rectangle in), figures in the display face, sources numbered below. -->
+    <Grid Background="{StaticResource GoBaseGraticuleBrush}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- Follows the answer down as it streams: see ChatView.xaml.cs. -->
+        <ScrollViewer x:Name="TurnsScroll"
+                      VerticalScrollBarVisibility="Auto"
+                      ScrollChanged="OnTurnsScrollChanged"
+                      Visibility="{Binding HasTurns, Converter={StaticResource BoolToVis}}">
+            <ItemsControl ItemsSource="{Binding Turns}" Margin="18,18,18,6">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel Margin="0,0,0,30">
+
+                            <!-- The question. -->
+                            <Border BorderBrush="{StaticResource GoBaseAmberBrush}"
+                                    BorderThickness="3,0,0,0"
+                                    Padding="12,0,0,1">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Question}"
+                                               FontFamily="{StaticResource GoBaseDisplayFont}"
+                                               FontSize="16"
+                                               FontWeight="SemiBold"
+                                               TextWrapping="Wrap"
+                                               Foreground="{StaticResource GoBaseTextBrush}"/>
+                                    <TextBlock Text="{Binding Scope}"
+                                               Style="{StaticResource GoBaseCapsStyle}"
+                                               Margin="0,4,0,0"
+                                               Visibility="{Binding Scope, Converter={StaticResource StringToVisibilityConverter}}"/>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- While the agent works: what it is doing. -->
+                            <StackPanel Margin="15,12,0,0"
+                                        Visibility="{Binding IsWorking, Converter={StaticResource BoolToVis}}">
+                                <ProgressBar IsIndeterminate="True"
+                                             Height="2"
+                                             Width="150"
+                                             HorizontalAlignment="Left"
+                                             BorderThickness="0"
+                                             Background="{StaticResource GoBaseBorderBrush}"
+                                             Foreground="{StaticResource GoBasePrimaryBrush}"/>
+                                <TextBlock Text="{Binding Activity}"
+                                           Style="{StaticResource GoBaseCapsStyle}"
+                                           Foreground="{StaticResource GoBaseAccentTextBrush}"
+                                           Margin="0,6,0,0"/>
+                            </StackPanel>
+
+                            <!-- The answer. -->
+                            <TextBlock chat:RichText.Source="{Binding Answer}"
+                                       Margin="15,12,4,0"
+                                       FontSize="13"
+                                       LineHeight="20"
+                                       LineStackingStrategy="BlockLineHeight"
+                                       TextWrapping="Wrap"
+                                       Foreground="{StaticResource GoBaseTextBrush}"
+                                       Visibility="{Binding Answer, Converter={StaticResource StringToVisibilityConverter}}"/>
+
+                            <!-- An answer that is not whole says so, and can be asked again. -->
+                            <StackPanel Orientation="Horizontal"
+                                        Margin="15,10,0,0"
+                                        Visibility="{Binding Problem, Converter={StaticResource StringToVisibilityConverter}}">
+                                <TextBlock Text="{Binding Problem}"
+                                           FontSize="11.5"
+                                           TextWrapping="Wrap"
+                                           MaxWidth="380"
+                                           VerticalAlignment="Center"
+                                           Foreground="{StaticResource GoBaseDangerBrush}"/>
+                                <Button Content="Try again"
+                                        Command="{Binding RetryCommand}"
+                                        Style="{StaticResource GoBaseLinkButtonStyle}"
+                                        Margin="12,0,0,0"/>
+                            </StackPanel>
+
+                            <!-- The figures: each count the answer gives, ready to put on the map. -->
+                            <ItemsControl ItemsSource="{Binding Layers}" Margin="15,14,0,0"
+                                          Visibility="{Binding HasLayers, Converter={StaticResource BoolToVis}}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel/>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="White"
+                                                BorderBrush="{StaticResource GoBaseBorderBrush}"
+                                                BorderThickness="1"
+                                                CornerRadius="3"
+                                                Margin="0,0,8,8"
+                                                Width="312">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+
+                                                <Border Background="{StaticResource GoBasePineBrush}"
+                                                        CornerRadius="2,0,0,2"
+                                                        MinWidth="78"
+                                                        Padding="12,0">
+                                                    <TextBlock Text="{Binding CountText}"
+                                                               FontFamily="{StaticResource GoBaseDisplayFont}"
+                                                               FontSize="27"
+                                                               FontWeight="SemiBold"
+                                                               Foreground="White"
+                                                               HorizontalAlignment="Center"
+                                                               VerticalAlignment="Center"/>
+                                                </Border>
+
+                                                <StackPanel Grid.Column="1" Margin="12,9,10,9">
+                                                    <TextBlock Text="{Binding Name}"
+                                                               FontSize="12.5"
+                                                               FontWeight="SemiBold"
+                                                               TextTrimming="CharacterEllipsis"
+                                                               ToolTip="{Binding Name}"
+                                                               Foreground="{StaticResource GoBaseTextBrush}"/>
+                                                    <TextBlock Text="{Binding Detail}"
+                                                               FontFamily="{StaticResource GoBaseMonoFont}"
+                                                               FontSize="10"
+                                                               Margin="0,3,0,0"
+                                                               TextTrimming="CharacterEllipsis"
+                                                               ToolTip="{Binding Detail}"
+                                                               Foreground="{StaticResource GoBaseMutedTextBrush}"/>
+                                                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                                        <Button Content="Show on map"
+                                                                Command="{Binding ShowCommand}"
+                                                                IsEnabled="{Binding CanShow}"
+                                                                Style="{StaticResource GoBasePrimaryButtonStyle}"
+                                                                FontSize="11.5"
+                                                                Padding="11,4"/>
+                                                        <Button Content="Zoom to"
+                                                                Command="{Binding ZoomCommand}"
+                                                                IsEnabled="{Binding CanZoom}"
+                                                                Style="{StaticResource GoBaseLinkButtonStyle}"
+                                                                Margin="14,0,0,0"/>
+                                                    </StackPanel>
+                                                    <TextBlock Text="{Binding Status}"
+                                                               FontSize="10.5"
+                                                               TextWrapping="Wrap"
+                                                               Margin="0,7,0,0"
+                                                               Foreground="{StaticResource GoBaseMutedTextBrush}"
+                                                               Visibility="{Binding Status, Converter={StaticResource StringToVisibilityConverter}}"/>
+                                                </StackPanel>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <!-- The sources, numbered as the marks in the text. -->
+                            <TextBlock Text="SOURCES"
+                                       Style="{StaticResource GoBaseCapsStyle}"
+                                       Margin="15,12,0,2"
+                                       Visibility="{Binding HasCitations, Converter={StaticResource BoolToVis}}"/>
+                            <ItemsControl ItemsSource="{Binding Citations}" Margin="15,0,0,0">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border BorderBrush="{StaticResource GoBaseBorderBrush}"
+                                                BorderThickness="0,0,0,1"
+                                                Padding="0,7">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height="Auto"/>
+                                                    <RowDefinition Height="Auto"/>
+                                                </Grid.RowDefinitions>
+
+                                                <Border Width="19" Height="19" CornerRadius="9.5"
+                                                        Background="{StaticResource GoBasePrimarySoftBrush}"
+                                                        VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Number}"
+                                                               FontFamily="{StaticResource GoBaseDisplayFont}"
+                                                               FontSize="11"
+                                                               FontWeight="Bold"
+                                                               Foreground="{StaticResource GoBaseAccentTextBrush}"
+                                                               HorizontalAlignment="Center"
+                                                               VerticalAlignment="Center"/>
+                                                </Border>
+                                                <TextBlock Grid.Column="1" Margin="9,0,8,0" VerticalAlignment="Center"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           ToolTip="{Binding Row.Name}">
+                                                    <Run Text="{Binding Row.Name, Mode=OneWay}"
+                                                         FontSize="12" FontWeight="SemiBold"
+                                                         Foreground="{StaticResource GoBaseTextBrush}"/>
+                                                    <Run Text="{Binding Row.Subtitle, Mode=OneWay, StringFormat='  {0}'}"
+                                                         FontSize="10.5"
+                                                         Foreground="{StaticResource GoBaseMutedTextBrush}"/>
+                                                </TextBlock>
+                                                <Button Grid.Column="2"
+                                                        Content="{Binding Row.ActionText}"
+                                                        Command="{Binding Row.ActionCommand}"
+                                                        IsEnabled="{Binding Row.IsActionEnabled}"
+                                                        Style="{StaticResource GoBaseLinkButtonStyle}"/>
+                                                <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2"
+                                                           Text="{Binding Row.RowStatus}"
+                                                           FontSize="10.5"
+                                                           TextWrapping="Wrap"
+                                                           Margin="9,4,0,0"
+                                                           Foreground="{StaticResource GoBaseMutedTextBrush}"
+                                                           Visibility="{Binding Row.RowStatus, Converter={StaticResource StringToVisibilityConverter}}"/>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <Button Content="Copy answer"
+                                    Command="{Binding CopyCommand}"
+                                    Style="{StaticResource GoBaseLinkButtonStyle}"
+                                    FontWeight="Normal"
+                                    FontSize="10.5"
+                                    HorizontalAlignment="Left"
+                                    Margin="15,8,0,0"
+                                    Visibility="{Binding IsWhole, Converter={StaticResource BoolToVis}}"/>
+                        </StackPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+
+        <!-- Before the first question. Set low and to the left, over the paper. -->
+        <StackPanel VerticalAlignment="Bottom"
+                    Margin="20,0,20,18"
+                    MaxWidth="470"
+                    HorizontalAlignment="Left"
+                    Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}">
+            <TextBlock Text="ASK  ·  THE KNOWLEDGE BASE" Style="{StaticResource GoBaseCapsStyle}"/>
+            <TextBlock Margin="0,8,0,0"
+                       FontFamily="{StaticResource GoBaseDisplayFont}"
+                       FontSize="30"
+                       FontWeight="SemiBold"
+                       LineHeight="33"
+                       LineStackingStrategy="BlockLineHeight"
+                       TextWrapping="Wrap"
+                       Foreground="{StaticResource GoBasePineBrush}">
+                <Run Text="What is on"/>
+                <LineBreak/>
+                <Run Text="the map?" Foreground="{StaticResource GoBasePrimaryBrush}"/>
+            </TextBlock>
+            <TextBlock Margin="0,10,0,16"
+                       FontSize="12"
+                       LineHeight="18"
+                       TextWrapping="Wrap"
+                       Foreground="{StaticResource GoBaseMutedTextBrush}"
+                       Text="Answers come from the catalog's layers, rasters and documents, and name their sources. &quot;Here&quot; means what your map shows now."/>
+            <ItemsControl ItemsSource="{Binding Suggestions}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Button Content="{Binding Text}"
+                                Command="{Binding AskCommand}"
+                                Style="{StaticResource GoBaseSuggestionStyle}"/>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+
+        <!-- The question box. -->
+        <Border Grid.Row="1"
+                Background="White"
+                BorderBrush="{StaticResource GoBaseBorderBrush}"
+                BorderThickness="0,1,0,0"
+                Padding="14,10,14,8">
+            <StackPanel>
+                <Border CornerRadius="19" BorderThickness="1" Padding="8,2,3,2">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="BorderBrush" Value="{StaticResource GoBaseBorderBrush}"/>
+                            <Setter Property="Background" Value="{StaticResource GoBaseBackgroundBrush}"/>
+                            <Style.Triggers>
+                                <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                                    <Setter Property="BorderBrush" Value="{StaticResource GoBasePrimaryBrush}"/>
+                                    <Setter Property="Background" Value="White"/>
+                                </Trigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBox x:Name="QuestionBox"
+                                 Text="{Binding Question, UpdateSourceTrigger=PropertyChanged}"
+                                 MaxLength="4000"
+                                 TextWrapping="Wrap"
+                                 MaxHeight="96"
+                                 VerticalScrollBarVisibility="Auto"
+                                 BorderThickness="0"
+                                 Background="Transparent"
+                                 Padding="6,7"
+                                 FontSize="13"
+                                 VerticalContentAlignment="Center"
+                                 Foreground="{StaticResource GoBaseTextBrush}"
+                                 CaretBrush="{StaticResource GoBasePrimaryBrush}">
+                            <TextBox.InputBindings>
+                                <KeyBinding Key="Enter" Command="{Binding AskCommand}"/>
+                            </TextBox.InputBindings>
+                        </TextBox>
+                        <!-- Shown through an empty box. -->
+                        <TextBlock Text="Ask about the data on the map..."
+                                   IsHitTestVisible="False"
+                                   Margin="9,0,0,0"
+                                   FontSize="13"
+                                   VerticalAlignment="Center"
+                                   Foreground="{StaticResource GoBaseMutedTextBrush}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Text.Length, ElementName=QuestionBox}" Value="0">
+                                            <Setter Property="Visibility" Value="Visible"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <Button Grid.Column="1"
+                                Content="↑"
+                                ToolTip="Ask (Enter)"
+                                Command="{Binding AskCommand}"
+                                Style="{StaticResource GoBaseRoundButtonStyle}"
+                                VerticalAlignment="Bottom"
+                                Visibility="{Binding IsIdle, Converter={StaticResource BoolToVis}}"/>
+                        <Button Grid.Column="1"
+                                Content="■"
+                                FontSize="10"
+                                ToolTip="Stop the answer"
+                                Command="{Binding StopCommand}"
+                                Background="{StaticResource GoBasePineBrush}"
+                                Style="{StaticResource GoBaseRoundButtonStyle}"
+                                VerticalAlignment="Bottom"
+                                Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}"/>
+                    </Grid>
+                </Border>
+
+                <Grid Margin="6,6,4,0">
+                    <TextBlock Text="ENTER SENDS  ·  THE MAP VIEW GOES WITH THE QUESTION"
+                               Style="{StaticResource GoBaseCapsStyle}"
+                               FontSize="8.5"
+                               VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis"
+                               Margin="0,0,70,0"/>
+                    <Button Content="New chat"
+                            Command="{Binding NewChatCommand}"
+                            Style="{StaticResource GoBaseLinkButtonStyle}"
+                            FontSize="10.5"
+                            HorizontalAlignment="Right"
+                            Visibility="{Binding HasTurns, Converter={StaticResource BoolToVis}}"/>
+                </Grid>
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

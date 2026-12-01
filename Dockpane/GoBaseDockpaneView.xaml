@@ -1,0 +1,106 @@
+<UserControl x:Class="GoBase.Dockpane.GoBaseDockpaneView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:login="clr-namespace:GoBase.Pages.Login"
+             xmlns:catalog="clr-namespace:GoBase.Pages.Catalog"
+             xmlns:about="clr-namespace:GoBase.Pages.About"
+             xmlns:chat="clr-namespace:GoBase.Pages.Chat"
+             mc:Ignorable="d"
+             d:DataContext="{Binding Path=ui.GoBaseDockpaneViewModel}"
+             FontFamily="Segoe UI"
+             MinWidth="380"
+             MinHeight="330">
+
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/GoBase;component/Resources/SharedResources.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+
+            <!-- Which view draws which page: WPF picks the template by the page's type. -->
+            <DataTemplate DataType="{x:Type login:LoginViewModel}">
+                <login:LoginView/>
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type catalog:CatalogViewModel}">
+                <catalog:CatalogView/>
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type chat:ChatViewModel}">
+                <chat:ChatView/>
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type about:AboutViewModel}">
+                <about:AboutView/>
+            </DataTemplate>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <DockPanel Background="{StaticResource GoBaseBackgroundBrush}">
+        <!-- The top bar: the name, the pages as tabs, and who is signed in. A side column cost a
+             docked panel a quarter of its width. -->
+        <Border DockPanel.Dock="Top"
+                Background="{StaticResource GoBasePineBrush}"
+                Padding="16,0,12,0"
+                Visibility="{Binding IsNavigationVisible, Converter={StaticResource BoolToVis}}">
+            <Grid Height="44">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,26,0">
+                    <!-- A survey mark: a square stood on its corner. -->
+                    <Border Width="9" Height="9" Background="{StaticResource GoBaseMintBrush}"
+                            VerticalAlignment="Center" Margin="2,1,10,0" RenderTransformOrigin="0.5,0.5">
+                        <Border.RenderTransform>
+                            <RotateTransform Angle="45"/>
+                        </Border.RenderTransform>
+                    </Border>
+                    <TextBlock Text="GoBase"
+                               FontFamily="{StaticResource GoBaseDisplayFont}"
+                               FontSize="17"
+                               FontWeight="SemiBold"
+                               Foreground="White"
+                               VerticalAlignment="Center"/>
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                    <ToggleButton Content="Catalog"
+                                  Style="{StaticResource GoBaseTabStyle}"
+                                  IsChecked="{Binding CurrentSection, Converter={StaticResource StringEqualsConverter}, ConverterParameter=Catalog, Mode=OneWay}"
+                                  Command="{Binding ShowCatalogCommand}"/>
+                    <ToggleButton Content="Ask"
+                                  Style="{StaticResource GoBaseTabStyle}"
+                                  IsChecked="{Binding CurrentSection, Converter={StaticResource StringEqualsConverter}, ConverterParameter=Ask, Mode=OneWay}"
+                                  Command="{Binding ShowAskCommand}"/>
+                    <ToggleButton Content="About"
+                                  Style="{StaticResource GoBaseTabStyle}"
+                                  IsChecked="{Binding CurrentSection, Converter={StaticResource StringEqualsConverter}, ConverterParameter=About, Mode=OneWay}"
+                                  Command="{Binding ShowAboutCommand}"/>
+                </StackPanel>
+
+                <TextBlock Grid.Column="2"
+                           Text="{Binding WelcomeText}"
+                           FontFamily="{StaticResource GoBaseMonoFont}"
+                           FontSize="9.5"
+                           Foreground="{StaticResource GoBasePineSoftBrush}"
+                           HorizontalAlignment="Right"
+                           VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis"
+                           Margin="8,0,12,0"/>
+                <Button Grid.Column="3"
+                        Content="Log out"
+                        Command="{Binding LogOutCommand}"
+                        VerticalAlignment="Center"
+                        FontSize="11"
+                        FontWeight="Normal"
+                        Foreground="White"
+                        Style="{StaticResource GoBaseLinkButtonStyle}"/>
+            </Grid>
+        </Border>
+
+        <ContentControl Content="{Binding CurrentPage}"/>
+    </DockPanel>
+</UserControl>

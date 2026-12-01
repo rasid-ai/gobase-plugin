@@ -1,7 +1,7 @@
 using ArcGIS.Desktop.Framework;
 using ArcGIS.Desktop.Framework.Contracts;
 
-namespace Rasid
+namespace GoBase
 {
 	internal class Module1 : Module
 	{
@@ -10,9 +10,25 @@ namespace Rasid
 		/// <summary>
 		/// Retrieve the singleton instance to this module here
 		/// </summary>
-		public static Module1 Current => _this ??= (Module1)FrameworkApplication.FindModule("Rasid_Module");
+		public static Module1 Current => _this ??= (Module1)FrameworkApplication.FindModule("GoBase_Module");
 
 		#region Overrides
+		// Pro loads the module at start-up (autoLoad in Config.daml), so raster layers in a reopened
+		// project get new credentials without the GoBase panel being opened.
+		protected override bool Initialize()
+		{
+			Services.RasterCredentialRefresher.Start();
+			Services.VectorViewRefresher.Start();
+			return base.Initialize();
+		}
+
+		protected override void Uninitialize()
+		{
+			Services.RasterCredentialRefresher.Stop();
+			Services.VectorViewRefresher.Stop();
+			base.Uninitialize();
+		}
+
 		/// <summary>
 		/// Called by Framework when ArcGIS Pro is closing
 		/// </summary>
