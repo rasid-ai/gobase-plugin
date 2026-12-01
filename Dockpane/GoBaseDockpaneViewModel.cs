@@ -3,6 +3,7 @@ using ArcGIS.Desktop.Framework.Contracts;
 using GoBase.Pages.About;
 using GoBase.Pages.Base;
 using GoBase.Pages.Catalog;
+using GoBase.Pages.Chat;
 using GoBase.Pages.Login;
 using GoBase.Services;
 using System;
@@ -11,7 +12,7 @@ using System.Windows.Input;
 
 namespace GoBase.Dockpane
 {
-    // The panel itself. It decides which page is showing: Login, Catalog or About.
+    // The panel itself. It decides which page is showing: Login, Catalog, Ask or About.
     internal class GoBaseDockpaneViewModel : DockPane
     {
         //id declared in config.daml
@@ -25,6 +26,9 @@ namespace GoBase.Dockpane
 
             pane.Activate();
         }
+
+        // Kept while signed in, so the conversation is still there after a look at the catalog.
+        private ChatViewModel _chat;
 
         private PageViewModelBase _currentPage;
         public PageViewModelBase CurrentPage
@@ -73,12 +77,14 @@ namespace GoBase.Dockpane
         }
 
         public ICommand ShowCatalogCommand { get; }
+        public ICommand ShowAskCommand { get; }
         public ICommand ShowAboutCommand { get; }
         public ICommand LogOutCommand { get; }
 
         public GoBaseDockpaneViewModel()
         {
             ShowCatalogCommand = new RelayCommand(ShowCatalog);
+            ShowAskCommand = new RelayCommand(() => Navigate("Ask", _chat ??= new ChatViewModel()));
             ShowAboutCommand = new RelayCommand(() => Navigate("About", new AboutViewModel()));
             LogOutCommand = new RelayCommand(LogOut);
 
@@ -155,6 +161,7 @@ namespace GoBase.Dockpane
         private void LogOut()
         {
             AuthService.Instance.Clear();
+            _chat = null;
             ShowLogin();
         }
     }

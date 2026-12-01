@@ -7,15 +7,15 @@
     <conv:InverseBoolToVisibilityConverter x:Key="InverseBoolToVisibilityConverter"/>
     <conv:StringToVisibilityConverter x:Key="StringToVisibilityConverter"/>
 
-    <SolidColorBrush x:Key="GoBasePrimaryBrush" Color="#008D78"/>
-    <SolidColorBrush x:Key="GoBasePrimaryHoverBrush" Color="#007765"/>
-    <SolidColorBrush x:Key="GoBasePrimarySoftBrush" Color="#E8F6F3"/>
-    <SolidColorBrush x:Key="GoBaseTextBrush" Color="#263238"/>
-    <SolidColorBrush x:Key="GoBaseMutedTextBrush" Color="#66737C"/>
-    <SolidColorBrush x:Key="GoBaseBorderBrush" Color="#D8E0E4"/>
+    <SolidColorBrush x:Key="GoBasePrimaryBrush" Color="#0E9A76"/>
+    <SolidColorBrush x:Key="GoBasePrimaryHoverBrush" Color="#0B7F61"/>
+    <SolidColorBrush x:Key="GoBasePrimarySoftBrush" Color="#E6F5EF"/>
+    <SolidColorBrush x:Key="GoBaseTextBrush" Color="#14211E"/>
+    <SolidColorBrush x:Key="GoBaseMutedTextBrush" Color="#5E7570"/>
+    <SolidColorBrush x:Key="GoBaseBorderBrush" Color="#DAE5E1"/>
     <SolidColorBrush x:Key="GoBaseSurfaceBrush" Color="#FFFFFF"/>
-    <SolidColorBrush x:Key="GoBaseBackgroundBrush" Color="#F5F7F8"/>
-    <SolidColorBrush x:Key="GoBaseDangerBrush" Color="#C65353"/>
+    <SolidColorBrush x:Key="GoBaseBackgroundBrush" Color="#F7FAF9"/>
+    <SolidColorBrush x:Key="GoBaseDangerBrush" Color="#C8372D"/>
 
     <Style x:Key="GoBasePageTitleStyle" TargetType="TextBlock">
         <Setter Property="FontSize" Value="18"/>
@@ -213,5 +213,168 @@
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="CornerRadius" Value="5"/>
         <Setter Property="Padding" Value="14"/>
+    </Style>
+
+    <!-- Added with the Ask page. Colours follow GoBase-Web's design tokens: pine and emerald, and
+         amber for "what was asked" (the web map draws a question's rectangle in it). -->
+    <SolidColorBrush x:Key="GoBasePineBrush" Color="#1B4338"/>
+    <SolidColorBrush x:Key="GoBasePineSoftBrush" Color="#A9C4BB"/>
+    <SolidColorBrush x:Key="GoBaseMintBrush" Color="#4FD8AE"/>
+    <SolidColorBrush x:Key="GoBaseAmberBrush" Color="#F0B13A"/>
+    <SolidColorBrush x:Key="GoBaseAccentTextBrush" Color="#0F6B52"/>
+
+    <!-- Bahnschrift is the DIN road-sign face that ships with Windows: figures and headings.
+         Each falls back to a face every Windows has. -->
+    <FontFamily x:Key="GoBaseDisplayFont">Bahnschrift, Segoe UI</FontFamily>
+    <FontFamily x:Key="GoBaseTextFont">Segoe UI Variable Text, Segoe UI</FontFamily>
+    <FontFamily x:Key="GoBaseMonoFont">Cascadia Mono, Consolas</FontFamily>
+
+    <!-- A map graticule, very faint: the page's paper. -->
+    <DrawingBrush x:Key="GoBaseGraticuleBrush" TileMode="Tile" Viewport="0,0,32,32" ViewportUnits="Absolute">
+        <DrawingBrush.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="#F7FAF9">
+                    <GeometryDrawing.Geometry>
+                        <RectangleGeometry Rect="0,0,32,32"/>
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+                <GeometryDrawing>
+                    <GeometryDrawing.Pen>
+                        <Pen Brush="#140E9A76" Thickness="1"/>
+                    </GeometryDrawing.Pen>
+                    <GeometryDrawing.Geometry>
+                        <GeometryGroup>
+                            <LineGeometry StartPoint="0,0.5" EndPoint="32,0.5"/>
+                            <LineGeometry StartPoint="0.5,0" EndPoint="0.5,32"/>
+                        </GeometryGroup>
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+            </DrawingGroup>
+        </DrawingBrush.Drawing>
+    </DrawingBrush>
+
+    <!-- Small capitals in the mono face: labels, coordinates, states. -->
+    <Style x:Key="GoBaseCapsStyle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource GoBaseMonoFont}"/>
+        <Setter Property="FontSize" Value="9.5"/>
+        <Setter Property="Foreground" Value="{StaticResource GoBaseMutedTextBrush}"/>
+    </Style>
+
+    <!-- A page tab in the top bar: text, and an underline when it is the open page. -->
+    <Style x:Key="GoBaseTabStyle" TargetType="ToggleButton">
+        <Setter Property="Foreground" Value="{StaticResource GoBasePineSoftBrush}"/>
+        <Setter Property="FontFamily" Value="{StaticResource GoBaseDisplayFont}"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="Margin" Value="0,0,18,0"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToggleButton">
+                    <Grid Background="Transparent">
+                        <ContentPresenter VerticalAlignment="Center" Margin="1,0"/>
+                        <Border x:Name="Underline" Height="3" VerticalAlignment="Bottom"
+                                Background="{StaticResource GoBaseMintBrush}" Visibility="Collapsed"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter Property="Foreground" Value="White"/>
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter Property="Foreground" Value="White"/>
+                            <Setter TargetName="Underline" Property="Visibility" Value="Visible"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- A button that reads as a link: an action that is not the main one. -->
+    <Style x:Key="GoBaseLinkButtonStyle" TargetType="Button">
+        <Setter Property="Foreground" Value="{StaticResource GoBaseAccentTextBrush}"/>
+        <Setter Property="FontSize" Value="11.5"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Root" Background="Transparent" Padding="{TemplateBinding Padding}"
+                            BorderBrush="Transparent" BorderThickness="0,0,0,1">
+                        <ContentPresenter VerticalAlignment="Center"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Root" Property="BorderBrush" Value="{StaticResource GoBaseAccentTextBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Foreground" Value="{StaticResource GoBaseMutedTextBrush}"/>
+                            <Setter TargetName="Root" Property="Opacity" Value="0.7"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- The round send and stop buttons of the question box. -->
+    <Style x:Key="GoBaseRoundButtonStyle" TargetType="Button">
+        <Setter Property="Width" Value="32"/>
+        <Setter Property="Height" Value="32"/>
+        <Setter Property="Background" Value="{StaticResource GoBasePrimaryBrush}"/>
+        <Setter Property="Foreground" Value="White"/>
+        <Setter Property="FontSize" Value="15"/>
+        <Setter Property="FontWeight" Value="Bold"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Root" Background="{TemplateBinding Background}" CornerRadius="16">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Root" Property="Opacity" Value="0.86"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Root" Property="Opacity" Value="0.4"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- A suggested question: a whole-width row under a hairline, with an arrow. -->
+    <Style x:Key="GoBaseSuggestionStyle" TargetType="Button">
+        <Setter Property="Foreground" Value="{StaticResource GoBaseTextBrush}"/>
+        <Setter Property="FontSize" Value="12.5"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Root" Background="Transparent" Padding="2,9"
+                            BorderBrush="{StaticResource GoBaseBorderBrush}" BorderThickness="0,1,0,0">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <ContentPresenter VerticalAlignment="Center"/>
+                            <TextBlock x:Name="Arrow" Grid.Column="1" Text="→" FontSize="14" Margin="10,0,2,0"
+                                       Foreground="{StaticResource GoBaseMutedTextBrush}"/>
+                        </Grid>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Root" Property="Background" Value="{StaticResource GoBasePrimarySoftBrush}"/>
+                            <Setter TargetName="Arrow" Property="Foreground" Value="{StaticResource GoBasePrimaryBrush}"/>
+                            <Setter TargetName="Arrow" Property="Margin" Value="14,0,-2,0"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 </ResourceDictionary>

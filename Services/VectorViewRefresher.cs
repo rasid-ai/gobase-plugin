@@ -87,6 +87,34 @@ namespace GoBase.Services
 			}
 		}
 
+		// "Show on map" on an answer's count: exactly the features the answer counted, in one place and
+		// with one filter, as layers of their own in the answer's colour. They are a fixed picture of
+		// the answer: a move never refills them, because their feature class is not named after the asset.
+		public static async Task<VectorLoadResult> AddAnswerLayerAsync(
+			GoBaseApiClient api, string assetId, string layerName, GeoBox bbox, FeatureQuery only,
+			IProgress<string> progress)
+		{
+			var map = MapView.Active?.Map
+				?? throw new InvalidOperationException("Open a map in ArcGIS Pro before loading this layer.");
+
+			_refresh?.Cancel();
+			await Gate.WaitAsync();
+			try
+			{
+				var root = await QueuedTask.Run(() => LayerLoader.RootGroup(map));
+				var result = await VectorLoader.StreamAsync(
+					api, assetId, [], (root, layerName), bbox, progress, CancellationToken.None,
+					only, LayerLoader.StyleAsAnswer);
+				ErrorLog.Write($"GoBase: added an answer's layer of {assetId}: {result.FeatureCount:N0} features");
+				return result;
+			}
+			finally
+			{
+				Gate.Release();
+				Settle();
+			}
+		}
+
 		private static void Remember(string assetId, GeoBox bbox, bool truncated) =>
 			LastFetched[assetId] = new Fetched(bbox, truncated);
 

@@ -1,8 +1,10 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -88,6 +90,47 @@ namespace GoBase.Services
 
 			await using var stream = await response.Content.ReadAsStreamAsync(cts.Token).ConfigureAwait(false);
 			return await JsonSerializer.DeserializeAsync<T>(stream, cancellationToken: cts.Token).ConfigureAwait(false);
+		}
+
+		// POSTs JSON and reads the answer as server-sent events: each "data:" line is one JSON object.
+		// stall is the longest silence allowed between two lines; the whole answer has no limit.
+		// A silence longer than that, or the caller's token, ends it with OperationCanceledException.
+		public async IAsyncEnumerable<JsonElement> PostEventStreamAsync(
+			string path, object payload, TimeSpan stall,
+			[EnumeratorCancellation] CancellationToken cancellationToken = default)
+		{
+			if (string.IsNullOrEmpty(ServerUrl))
+				throw new InvalidOperationException("No GoBase server is configured.");
+
+			using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+			cts.CancelAfter(stall);
+			using var request = new HttpRequestMessage(HttpMethod.Post, ServerUrl + path)
+			{
+				Content = new StringContent(
+					JsonSerializer.Serialize(payload), System.Text.Encoding.UTF8, "application/json")
+			};
+			// A refusal before the stream starts is still JSON.
+			request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("text/event-stream"));
+			request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+
+			using var response = await _http.SendAsync(
+				request, HttpCompletionOption.ResponseHeadersRead, cts.Token).ConfigureAwait(false);
+			await EnsureSuccessOrThrowAsync(response).ConfigureAwait(false);
+
+			await using var stream = await response.Content.ReadAsStreamAsync(cts.Token).ConfigureAwait(false);
+			using var reader = new StreamReader(stream);
+			while (true)
+			{
+				cts.CancelAfter(stall);
+				var line = await reader.ReadLineAsync(cts.Token).ConfigureAwait(false);
+				if (line == null)
+					yield break;
+				if (!line.StartsWith("data:", StringComparison.Ordinal))
+					continue;
+
+				using var document = JsonDocument.Parse(line.AsMemory(5));
+				yield return document.RootElement.Clone();
+			}
 		}
 
 		// Saves a file response into destinationFolder, named as the server's Content-Disposition says.

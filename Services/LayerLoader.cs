@@ -68,6 +68,33 @@ namespace GoBase.Services
 		public static FeatureLayer AddFeatureLayer(string featureClassPath, ILayerContainerEdit container, string layerName) =>
 			(FeatureLayer)LayerFactory.Instance.CreateLayer(new System.Uri(featureClassPath), container, layerName: layerName);
 
+		// Runs on the MCT. Draws an answer's layer in the answer colour of the web map (emerald), so
+		// it stands apart from the asset's own catalog layer. A layer that cannot be restyled keeps
+		// Pro's default symbol: the features matter more than their colour.
+		public static void StyleAsAnswer(FeatureLayer layer)
+		{
+			try
+			{
+				var emerald = ColorFactory.Instance.CreateRGBColor(14, 154, 118);
+				CIMSymbol symbol = layer.ShapeType switch
+				{
+					esriGeometryType.esriGeometryPoint or esriGeometryType.esriGeometryMultipoint =>
+						SymbolFactory.Instance.ConstructPointSymbol(emerald, 9, SimpleMarkerStyle.Circle),
+					esriGeometryType.esriGeometryPolyline =>
+						SymbolFactory.Instance.ConstructLineSymbol(emerald, 2.5),
+					_ => SymbolFactory.Instance.ConstructPolygonSymbol(
+						ColorFactory.Instance.CreateRGBColor(14, 154, 118, 30),
+						SimpleFillStyle.Solid,
+						SymbolFactory.Instance.ConstructStroke(emerald, 1.5))
+				};
+				layer.SetRenderer(new CIMSimpleRenderer { Symbol = symbol.MakeSymbolReference() });
+			}
+			catch (Exception ex)
+			{
+				ErrorLog.Write($"GoBase: styling an answer's layer failed: {ex.Message}");
+			}
+		}
+
 		// Adds a raster to the active map, under the "GoBase" group. datasetPath points into a cloud
 		// storage connection, so Pro reads the file where it is, fetching only what is on screen.
 		public static async Task AddRasterAsync(string datasetPath, string layerName)
@@ -148,6 +175,9 @@ namespace GoBase.Services
 				safeName = "gobase_layer";
 			if (char.IsDigit(safeName[0]))
 				safeName = "_" + safeName;
+			// A geodatabase name may be 160 characters; an answer's layer name can be a long filter.
+			if (safeName.Length > 80)
+				safeName = safeName[..80];
 			return $"{safeName}_{System.DateTime.UtcNow:yyyyMMddHHmmssfff}";
 		}
 

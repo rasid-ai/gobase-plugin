@@ -24,6 +24,7 @@ namespace GoBase.Services
 		// Features written per turn on the MCT: about a fifth of a second each, so the map stays responsive.
 		private const int ChunkSize = 1000;
 
+		// only and styleNewLayer are for an answer's layer: see VectorViewRefresher.AddAnswerLayerAsync.
 		// Streams the features in bbox into the asset's layers. existing are the layers already showing
 		// the asset: they are emptied when the first page arrives, so the old view stays until the new
 		// one starts to draw. Geometry types with no layer yet get one, in newLayers.Container.
@@ -34,7 +35,9 @@ namespace GoBase.Services
 			(ILayerContainerEdit Container, string Name) newLayers,
 			GeoBox bbox,
 			IProgress<string> progress,
-			CancellationToken cancellationToken)
+			CancellationToken cancellationToken,
+			FeatureQuery only = null,
+			Action<FeatureLayer> styleNewLayer = null)
 		{
 			var layers = existing
 				.GroupBy(layer => layer.GeometryType)
@@ -52,7 +55,7 @@ namespace GoBase.Services
 				progress?.Report(written == 0
 					? $"Reading features, page {pages + 1}..."
 					: $"{written:N0} features on the map, reading page {pages + 1}...");
-				var page = await api.GetFeaturePageAsync(assetId, bbox, cursor, cancellationToken);
+				var page = await api.GetFeaturePageAsync(assetId, bbox, cursor, cancellationToken, only);
 				cancellationToken.ThrowIfCancellationRequested();
 
 				var buckets = Sort(page.Features, ref skipped);
@@ -98,9 +101,15 @@ namespace GoBase.Services
 					var part = await Task.Run(() => WriteGeoJsonFile(assetId, geometryType, features, layerName));
 					try
 					{
-						var featureClassPath = await LayerLoader.ConvertGeoJsonAsync(part, assetId);
-						var layer = await QueuedTask.Run(
-							() => LayerLoader.AddFeatureLayer(featureClassPath, newLayers.Container, layerName));
+						// A narrowed layer gets a plain feature class name, not the asset's: the name is
+						// what makes VectorViewRefresher refill a layer with the whole asset on a move.
+						var featureClassPath = await LayerLoader.ConvertGeoJsonAsync(part, only == null ? assetId : null);
+						var layer = await QueuedTask.Run(() =>
+						{
+							var added = LayerLoader.AddFeatureLayer(featureClassPath, newLayers.Container, layerName);
+							styleNewLayer?.Invoke(added);
+							return added;
+						});
 						layers[geometryType] = [layer];
 						written += features.Count;
 					}
