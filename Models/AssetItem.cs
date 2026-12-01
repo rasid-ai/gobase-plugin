@@ -53,9 +53,11 @@ namespace GoBase.Models
 		// picture's file comes the same way.
 		public bool HasPdf => IsDocument && Document?.Pdf == true;
 
-		// "pdf", "video", "audio" or "image", by the file's name. A document with a name that tells
-		// nothing is taken for a PDF, as every document was before recordings and pictures.
-		public string SourceKind => FileKind.Of(Name) ?? FileKind.Pdf;
+		// "pdf", "video", "audio" or "image". A catalog row says it in Format ("mp4", "ogg", "jpg"); a
+		// citation in an answer has only the file's name. A document that tells nothing either way is
+		// taken for a PDF, as every document was before recordings and pictures.
+		public string SourceKind =>
+			FileKind.Of("." + Format) ?? FileKind.Of(Name) ?? FileKind.Pdf;
 	}
 
 	// What a document carries beyond the columns every asset shares.
