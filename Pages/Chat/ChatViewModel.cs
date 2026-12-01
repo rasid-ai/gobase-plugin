@@ -313,6 +313,20 @@ namespace GoBase.Pages.Chat
             Activity = null;
             IsWhole = true;
 
+            // Where in each document the answer points: the pages of its cited passages. For a
+            // recording a page is a second, counted from 1.
+            var pages = new Dictionary<string, SortedSet<int>>();
+            foreach (var reference in references.EnumerateArray())
+            {
+                if (Text(reference, "kind") != "passage" || !order.Contains(Text(reference, "handle"))
+                    || Text(reference, "asset_id") is not { } id
+                    || !reference.TryGetProperty("page", out var page) || !page.TryGetInt32(out var number))
+                    continue;
+                if (!pages.TryGetValue(id, out var set))
+                    pages[id] = set = new SortedSet<int>();
+                set.Add(number);
+            }
+
             var cited = new List<CitedAssetViewModel>();
             foreach (var reference in references.EnumerateArray())
             {
@@ -347,7 +361,9 @@ namespace GoBase.Pages.Chat
                 // answers 404 and the row says so.
                 if (asset.IsDocument)
                     asset.Document = new DocumentInfo { Pdf = true };
-                cited.Add(new CitedAssetViewModel(number, new AssetRowViewModel(asset, _api)));
+                cited.Add(new CitedAssetViewModel(
+                    number, new AssetRowViewModel(asset, _api), _api,
+                    pages.TryGetValue(assetId, out var where) ? where : null));
             }
 
             foreach (var citation in cited.OrderBy(c => c.Number))
@@ -379,8 +395,92 @@ namespace GoBase.Pages.Chat
                 : null;
     }
 
-    // An asset the answer cites, with the number its marker has in the text.
-    internal record CitedAssetViewModel(int Number, AssetRowViewModel Row);
+    // An asset the answer cites, with the number its marker has in the text, and where in it the
+    // answer points: pages of a PDF, moments of a recording.
+    internal class CitedAssetViewModel
+    {
+        private readonly GoBaseApiClient _api;
+        private bool _loading;
+
+        public int Number { get; }
+        public AssetRowViewModel Row { get; }
+
+        // "p. 2, 3" for a PDF. Null for a recording (it has Moments), a picture, or no cited page.
+        public string Where { get; }
+
+        // The cited seconds of a recording, each a button that plays it from there.
+        public IReadOnlyList<MomentViewModel> Moments { get; } = Array.Empty<MomentViewModel>();
+        public bool HasMoments => Moments.Count > 0;
+
+        public CitedAssetViewModel(int number, AssetRowViewModel row, GoBaseApiClient api, IEnumerable<int> pages)
+        {
+            Number = number;
+            Row = row;
+            _api = api;
+            if (pages == null)
+                return;
+
+            switch (row.Asset.SourceKind)
+            {
+                case FileKind.Video or FileKind.Audio:
+                    // Page 1 is second 0.
+                    Moments = pages.Select(page => Math.Max(0, page - 1)).Distinct().Select(second =>
+                        new MomentViewModel(
+                            MediaPlayerWindow.Stamp(TimeSpan.FromSeconds(second)),
+                            new RelayCommand(async () => await PlayFromAsync(second)))).ToList();
+                    break;
+                case FileKind.Pdf:
+                    Where = "p. " + string.Join(", ", pages);
+                    break;
+            }
+        }
+
+        // Plays the recording from that second in the add-in's own player, which can start anywhere;
+        // the default Windows player cannot be told where to start.
+        private async Task PlayFromAsync(int second)
+        {
+            var asset = Row.Asset;
+            if (MediaPlayerWindow.TrySeek(asset.AssetId, second) || _loading)
+                return;
+
+            _loading = true;
+            Row.RowStatus = $"Downloading the {asset.SourceKind}...";
+            try
+            {
+                var path = await DocumentOpener.DownloadPdfAsync(_api, asset);
+                Row.RowStatus = null;
+                MediaPlayerWindow.ShowAt(asset.AssetId, path, asset.Name, second, reason =>
+                {
+                    // Not a format this player has a codec for. The default app may.
+                    var stamp = MediaPlayerWindow.Stamp(TimeSpan.FromSeconds(second));
+                    try
+                    {
+                        DocumentOpener.Open(path);
+                        Row.RowStatus = $"The add-in's player cannot play this file, so it opened in the default app. Go to {stamp} there.";
+                    }
+                    catch (Exception ex)
+                    {
+                        Row.RowStatus = $"Saved to {path}, but it could not be played: {ex.Message}";
+                    }
+                });
+            }
+            catch (ApiException ex) when (ex.IsAuthFailure)
+            {
+                Row.RowStatus = "The server refused the API key.";
+            }
+            catch (Exception ex)
+            {
+                ErrorLog.Write($"GoBase: playing {asset.AssetId} from {second} s failed: {ex}");
+                Row.RowStatus = $"Could not play it: {ex.Message}";
+            }
+            finally
+            {
+                _loading = false;
+            }
+        }
+    }
+
+    internal record MomentViewModel(string Label, ICommand PlayCommand);
 
     // A count the answer gives: an asset's features in one place, with one filter. "Show on map"
     // draws exactly those features, read from /data with the same place and filter that made the

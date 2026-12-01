@@ -19,7 +19,7 @@ git history for when chat comes back.
 | Zoom to an asset | built |
 | Rasters (COG): add to map | built: Pro reads the COG straight from the lake with temporary credentials from `/api/map/assets/{id}/raster-access`, renewed while the layer is open; needs GoBase-Web ADR-022 (branch feat/raster-access) |
 | Documents: PDFs, and videos, voice notes and pictures | built: downloads the file from `/api/catalog/assets/{id}/pdf` whole and opens it in the default Windows app for it; offered only when the catalog records the file. Recordings and pictures are documents in the catalog too, told apart by the file's name; only a PDF, a recording or a picture is ever opened |
-| Ask: questions about the knowledge base | built: streams the answer from `POST /api/chat/sessions/{id}/turns` with the map view as context; each count the answer gives can be put on the map as its own layer, read from `/data` with the answer's own area and filter; cited assets are listed with their catalog actions; needs GoBase-Web ADR-033 (branch feat/api-key-chat). Not yet: chat history, raster figures |
+| Ask: questions about the knowledge base | built: streams the answer from `POST /api/chat/sessions/{id}/turns` with the map view as context; each count the answer gives can be put on the map as its own layer, read from `/data` with the answer's own area and filter; cited assets are listed with their catalog actions, a PDF with its cited pages and a recording with its cited moments, each of which plays it from that second in a small player of the add-in's own (`Pages/Chat/MediaPlayerWindow`; a file Windows has no codec for opens in the default app instead); needs GoBase-Web ADR-033 (branch feat/api-key-chat). Not yet: chat history, raster figures |
 
 ## How it fits together
 
